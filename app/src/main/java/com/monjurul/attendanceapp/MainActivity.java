@@ -1,0 +1,180 @@
+package com.monjurul.attendanceapp;
+
+import static android.app.PendingIntent.getActivity;
+
+import android.annotation.SuppressLint;
+import android.content.Intent;
+import android.database.Cursor;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.MenuItem;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.TextView;
+
+
+import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
+import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.Toolbar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+
+import com.google.android.material.floatingactionbutton.FloatingActionButton;
+
+import java.util.ArrayList;
+
+public class MainActivity extends AppCompatActivity {
+
+    FloatingActionButton fab;
+
+    RecyclerView recyclerView;
+    ClassAdapter classAdapter;
+    RecyclerView.LayoutManager layoutManager;
+
+    ArrayList<classitem> classitems = new ArrayList<>();
+
+    Toolbar toolbar;
+    DbHelper dbHelper;
+
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        EdgeToEdge.enable(this);
+        setContentView(R.layout.activity_main);
+        fab = findViewById(R.id.fab_main);
+        fab.setOnClickListener(v -> showDialog());
+       dbHelper=new DbHelper(this);
+
+
+        loadData();
+
+
+
+        recyclerView = findViewById(R.id.recyclerview);
+        recyclerView.setHasFixedSize(true);
+        layoutManager = new LinearLayoutManager(this);
+        recyclerView.setLayoutManager(layoutManager);
+
+        classAdapter = new ClassAdapter(this, classitems);
+        recyclerView.setAdapter(classAdapter);
+        classAdapter.setOnItemClickListner(position -> gotoItemActivity(position));
+
+        settoolbar();
+
+
+    }
+
+    private void loadData() {
+        Cursor cursor = dbHelper.getClassTable();
+
+        classitems.clear();
+        while (cursor.moveToNext()){
+            @SuppressLint("Range")
+            int id = cursor.getInt(cursor.getColumnIndex(DbHelper.C_ID));
+            @SuppressLint("Range")
+            String className = cursor.getString(cursor.getColumnIndex(DbHelper.CLASS_NAME_KEY));
+            @SuppressLint("Range")
+            String subjectName = cursor.getString(cursor.getColumnIndex(DbHelper.SUBJECT_NAME_KEY));
+
+            classitems.add(new classitem(id, className, subjectName));
+        }
+    }
+
+    private void settoolbar() {
+
+
+        toolbar = findViewById(R.id.toolbar);
+        TextView title = toolbar.findViewById(R.id.title_toolbar);
+        TextView subtitle = toolbar.findViewById(R.id.sub_title_toolbar);
+        ImageButton back = toolbar.findViewById(R.id.back);
+        ImageButton save = toolbar.findViewById(R.id.save);
+        title.setText("Attendence App");
+        subtitle.setVisibility(View.GONE);
+        back.setVisibility(View.INVISIBLE);
+        save.setVisibility(View.INVISIBLE);
+
+
+    }
+
+    private void gotoItemActivity(int position) {
+
+        Intent intent = new Intent(this, StudentActivity.class);
+
+        intent.putExtra("classname", classitems.get(position).getClassname());
+        intent.putExtra("subjectname", classitems.get(position).getSubjectname());
+        intent.putExtra("position", position);
+        intent.putExtra("cid", classitems.get(position).getCid());
+
+        startActivity(intent);
+
+    }
+
+    private void showDialog() {
+
+
+        MyDialogue dialogue = new MyDialogue();
+        dialogue.show(getSupportFragmentManager(), MyDialogue.CLASS_ADD_DIALOG);
+        dialogue.setListner((classname, subjectname) -> addclass(classname, subjectname));
+
+
+    }
+
+    private void addclass(String classname, String subjectname) {
+        long cid= dbHelper.addClass(classname,subjectname);
+        classitem classitem=new classitem(cid,classname,subjectname);
+
+        classitems.add(classitem);
+        classAdapter.notifyDataSetChanged();
+
+
+
+
+    }
+
+    @Override
+    public boolean onContextItemSelected(@NonNull MenuItem item) {
+        switch (item.getItemId()){
+            case 0:
+                ShowUpdateDialog(item.getGroupId());
+                break;
+
+            case 1:
+                deleteClass(item.getGroupId());
+        }
+
+        return super.onContextItemSelected(item);
+    }
+
+    private void ShowUpdateDialog(int position) {
+        MyDialogue dialogue=new MyDialogue();
+        dialogue.show(getSupportFragmentManager(),MyDialogue.CLASS_UPDATE_DIALOG);
+        dialogue.setListner((classname,subjectname)->updateClass(position,classname,subjectname));
+
+
+
+    }
+
+    private void updateClass(int position, String classname, String subjectname) {
+
+        dbHelper.updateClass(classitems.get(position).getCid(),classname,subjectname);
+        classitems.get(position).setClassname(classname);
+        classitems.get(position).setSubjectname(subjectname);
+        classAdapter.notifyItemChanged(position);
+
+
+
+    }
+
+    private void deleteClass(int position) {
+        dbHelper.deleteClass(classitems.get(position).getCid());
+       classitems.remove(position);
+       classAdapter.notifyItemRemoved(position);
+
+
+    }
+}
